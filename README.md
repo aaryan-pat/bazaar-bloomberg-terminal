@@ -1,4 +1,4 @@
-# SB//TERMINAL — Hypixel Skyblock Bazaar Monitor
+# SB TERMINAL - Hypixel Skyblock Bazaar
 
 Bloomberg-terminal-style dashboard for the Hypixel Skyblock bazaar
 
