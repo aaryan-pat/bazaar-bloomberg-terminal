@@ -1,0 +1,891 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>SB//TERMINAL — Bazaar</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html, body { height: 100%; background: #0a0e12; }
+  body, .terminal { font-family: 'Courier New', monospace; }
+  .terminal { background: #0a0e12; color: #c8c8c8; padding: 0; height: 100vh; display: flex; flex-direction: column; }
+  .topbar { background: #0f1923; border-bottom: 1px solid #1a3a52; padding: 6px 12px; display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 8px; flex-shrink: 0; }
+  .topbar-left { display: flex; align-items: center; gap: 16px; }
+  .logo { color: #f5a623; font-size: 13px; font-weight: bold; letter-spacing: 2px; }
+  .status-pill { font-size: 10px; padding: 2px 8px; border-radius: 2px; background: #0d3320; color: #4eff91; border: 1px solid #1a6a40; letter-spacing: 1px; }
+  .status-pill.loading { background: #1a2a0d; color: #a0c050; border-color: #3a5a20; }
+  .status-pill.error { background: #2a0d0d; color: #ff6060; border-color: #5a1a1a; }
+  .topbar-right { display: flex; align-items: center; gap: 10px; font-size: 11px; color: #666; }
+  .topbar-right span.hi { color: #f5a623; }
+  .countdown b { color: #4ea8ff; font-weight: normal; }
+  .ticker-bar { background: #070b0f; border-bottom: 1px solid #1a3a52; padding: 4px 0; overflow: hidden; white-space: nowrap; font-size: 11px; color: #888; flex-shrink: 0; }
+  .ticker-inner { display: inline-block; animation: ticker 80s linear infinite; }
+  .ticker-inner:hover { animation-play-state: paused; }
+  .ticker-item { display: inline-block; margin-right: 32px; }
+  .ticker-item .tname { color: #aaa; margin-right: 6px; }
+  .ticker-item .tprice { color: #eee; margin-right: 4px; }
+  .up { color: #4eff91; }
+  .dn { color: #ff4e4e; }
+  @keyframes ticker { from { transform: translateX(0); } to { transform: translateX(-50%); } }
+  .main-layout { display: grid; grid-template-columns: 230px 1fr 200px; flex: 1; overflow: hidden; }
+  .sidebar { background: #080c10; border-right: 1px solid #1a3a52; display: flex; flex-direction: column; overflow: hidden; }
+  .sidebar-header { padding: 8px 10px; font-size: 10px; color: #f5a623; border-bottom: 1px solid #1a3a52; letter-spacing: 2px; display: flex; justify-content: space-between; align-items: center; flex-shrink: 0; }
+  .search-box { padding: 6px 10px; border-bottom: 1px solid #1a2a38; flex-shrink: 0; }
+  .search-box input { width: 100%; background: #0f1923; border: 1px solid #1a3a52; color: #c8c8c8; font-family: 'Courier New', monospace; font-size: 11px; padding: 4px 8px; outline: none; }
+  .search-box input:focus { border-color: #f5a623; }
+  .watchlist-section { flex-shrink: 0; border-bottom: 1px solid #1a3a52; max-height: 180px; overflow-y: auto; }
+  .section-label { padding: 4px 10px; font-size: 9px; color: #f5a623; letter-spacing: 2px; background: #070b0f; border-bottom: 1px solid #1a2a38; display: flex; justify-content: space-between; flex-shrink: 0; }
+  .section-label .slr { color: #444; }
+  #allItemList { overflow-y: auto; flex: 1; }
+  .item-row { padding: 4px 6px 4px 10px; cursor: pointer; border-bottom: 1px solid #0f1923; display: flex; align-items: center; gap: 4px; }
+  .item-row:hover { background: #0f1923; }
+  .item-row.active { background: #0f2a3a; border-left: 2px solid #f5a623; }
+  .item-name { font-size: 11px; color: #c8c8c8; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; flex: 1; min-width: 0; }
+  .item-price-mini { font-size: 10px; color: #eee; white-space: nowrap; }
+  .star-btn { background: none; border: none; cursor: pointer; font-size: 13px; color: #2a3a4a; padding: 0 2px; flex-shrink: 0; line-height: 1; transition: color 0.1s; }
+  .star-btn:hover { color: #f5a623; }
+  .star-btn.starred { color: #f5a623; }
+  .npc-badge { font-size: 9px; background: #0d2a1a; color: #4eff91; border: 1px solid #1a6a40; padding: 2px 7px; border-radius: 2px; letter-spacing: 1px; margin-left: 8px; vertical-align: middle; }
+  .filter-bar { padding: 6px 10px; border-bottom: 1px solid #1a2a38; flex-shrink: 0; display: flex; flex-wrap: wrap; gap: 4px; }
+  .filter-chip { font-size: 9px; padding: 2px 8px; border: 1px solid #1a3a52; color: #888; background: #080c10; cursor: pointer; letter-spacing: 1px; border-radius: 2px; white-space: nowrap; }
+  .filter-chip:hover { background: #0f1923; color: #aaa; }
+  .filter-chip.off { color: #333; border-color: #111; background: #050709; text-decoration: line-through; }
+  .wl-empty { padding: 8px 10px; font-size: 10px; color: #333; font-style: italic; }
+  .center-panel { background: #0a0e12; overflow: hidden; display: flex; flex-direction: column; }
+  .panel-tabs { background: #080c10; border-bottom: 1px solid #1a3a52; display: flex; font-size: 10px; letter-spacing: 1px; flex-shrink: 0; }
+  .tab { padding: 7px 14px; cursor: pointer; color: #666; border-right: 1px solid #1a3a52; }
+  .tab:hover { color: #aaa; background: #0f1923; }
+  .tab.active { color: #f5a623; background: #0a0e12; border-bottom: 2px solid #f5a623; margin-bottom: -1px; }
+  .tab-content { flex: 1; overflow-y: auto; }
+  .detail-header { padding: 12px 16px; border-bottom: 1px solid #1a3a52; display: flex; justify-content: space-between; align-items: flex-start; flex-wrap: wrap; gap: 8px; }
+  .detail-name { font-size: 18px; color: #f5a623; font-weight: bold; letter-spacing: 1px; }
+  .detail-id { font-size: 10px; color: #555; margin-top: 2px; }
+  .price-cluster { display: flex; gap: 20px; align-items: flex-end; }
+  .price-block { text-align: right; }
+  .price-label { font-size: 9px; color: #666; letter-spacing: 1px; margin-bottom: 2px; }
+  .price-val { font-size: 16px; font-weight: bold; }
+  .price-val.isell { color: #ffa54e; }
+  .price-val.ibuy  { color: #4ea8ff; }
+  .spread-val { font-size: 11px; color: #aaa; }
+  .stats-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 1px; background: #1a3a52; border-bottom: 1px solid #1a3a52; }
+  .stat-cell { background: #0a0e12; padding: 10px 14px; }
+  .stat-label { font-size: 9px; color: #555; letter-spacing: 1px; margin-bottom: 3px; }
+  .stat-val { font-size: 14px; color: #c8c8c8; font-weight: bold; }
+  .stat-val.up { color: #4eff91; }
+  .stat-val.dn { color: #ff4e4e; }
+  .order-book { display: grid; grid-template-columns: 1fr 1fr; gap: 1px; background: #1a3a52; }
+  .book-side { background: #0a0e12; }
+  .book-header { padding: 7px 14px; font-size: 9px; letter-spacing: 1px; background: #080c10; border-bottom: 1px solid #1a3a52; }
+  .book-header.isell-h { color: #ffa54e; }
+  .book-header.ibuy-h  { color: #4ea8ff; }
+  .book-row { padding: 4px 14px; display: grid; grid-template-columns: 1fr 1fr 1fr; font-size: 11px; border-bottom: 1px solid #0d1a22; gap: 4px; }
+  .book-row .r { text-align: right; }
+  .book-row .isell-p { color: #ffa54e; }
+  .book-row .ibuy-p  { color: #4ea8ff; }
+  .book-row .amt { color: #888; }
+  .book-cols { padding: 4px 14px; display: grid; grid-template-columns: 1fr 1fr 1fr; font-size: 9px; color: #444; border-bottom: 1px solid #1a3a52; gap: 4px; }
+  .book-cols .r { text-align: right; }
+  .chart-area { padding: 12px 16px; border-bottom: 1px solid #1a3a52; }
+  .chart-title { font-size: 9px; color: #555; letter-spacing: 2px; margin-bottom: 8px; }
+  .flip-row { display: grid; grid-template-columns: 2fr 1fr 1fr 1fr; font-size: 10px; padding: 4px 16px; border-bottom: 1px solid #0d1a22; gap: 4px; cursor: pointer; }
+  .flip-row:hover { background: #0f1923; }
+  .flip-row .r { text-align: right; }
+  .flip-row .name-col { color: #aaa; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .flip-row .margin { color: #4eff91; }
+  .flip-row .margin.neg { color: #ff4e4e; }
+  .flip-head { font-size: 9px; color: #444; }
+  .right-panel { background: #080c10; border-left: 1px solid #1a3a52; overflow-y: auto; }
+  .rpanel-section { border-bottom: 1px solid #1a3a52; }
+  .rpanel-header { padding: 8px 10px; display: flex; justify-content: space-between; align-items: center; cursor: pointer; user-select: none; }
+  .rpanel-header:hover { background: #0f1923; }
+  .rpanel-title { font-size: 9px; color: #f5a623; letter-spacing: 2px; }
+  .rpanel-toggle { font-size: 10px; color: #444; }
+  .rpanel-body { padding: 0 10px 6px; }
+  .rpanel-body.collapsed { display: none; }
+  .rpanel-row { display: flex; justify-content: space-between; font-size: 10px; padding: 3px 0; border-bottom: 1px solid #0d1a22; cursor: pointer; }
+  .rpanel-row:hover { background: #0f1923; }
+  .rpanel-row .rname { color: #888; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 110px; }
+  .rpanel-row .rval { color: #eee; }
+  .rpanel-row .rval.up { color: #4eff91; }
+  .rpanel-row .rval.dn { color: #ff4e4e; }
+  .loading-screen { display: flex; flex-direction: column; align-items: center; justify-content: center; flex: 1; gap: 16px; }
+  .loading-text { color: #4ea8ff; font-size: 12px; letter-spacing: 2px; }
+  .loading-bar { width: 200px; height: 2px; background: #1a3a52; }
+  .loading-bar-fill { height: 100%; background: #f5a623; animation: loadbar 1.5s ease-in-out infinite; }
+  @keyframes loadbar { 0%{width:0} 70%{width:100%} 100%{width:100%;opacity:0} }
+  .btn { background: #0f1923; border: 1px solid #1a3a52; color: #aaa; font-family: 'Courier New', monospace; font-size: 10px; padding: 4px 10px; cursor: pointer; letter-spacing: 1px; }
+  .btn:hover { background: #1a3a52; color: #eee; }
+  .btn.active { border-color: #f5a623; color: #f5a623; }
+  .sort-btns { display: flex; gap: 4px; flex-wrap: wrap; }
+  ::-webkit-scrollbar { width: 4px; }
+  ::-webkit-scrollbar-track { background: #080c10; }
+  ::-webkit-scrollbar-thumb { background: #1a3a52; }
+</style>
+</head>
+<body>
+<div class="terminal">
+  <div class="topbar">
+    <div class="topbar-left">
+      <div class="logo">SB//TERMINAL</div>
+      <div class="status-pill loading" id="statusPill">CONNECTING</div>
+    </div>
+    <div class="topbar-right">
+      <span class="countdown">NEXT UPDATE <b id="countdown">--</b>s</span>
+      &nbsp;|&nbsp; UPDATED: <span class="hi" id="updateTime">--:--:--</span>
+      &nbsp;|&nbsp; ITEMS: <span class="hi" id="itemCount">--</span>
+      &nbsp;|&nbsp; <span style="color:#333;">localhost:5000</span>
+    </div>
+  </div>
+
+  <div class="ticker-bar">
+    <div class="ticker-inner" id="tickerInner">Connecting to Hypixel Bazaar API...</div>
+  </div>
+
+  <div id="loadingScreen" class="loading-screen">
+    <div class="loading-text">FETCHING BAZAAR DATA</div>
+    <div class="loading-bar"><div class="loading-bar-fill"></div></div>
+    <div style="font-size:10px;color:#555;letter-spacing:1px;">api.hypixel.net/v2/skyblock/bazaar</div>
+  </div>
+
+  <div class="main-layout" id="mainLayout" style="display:none;">
+
+    <!-- SIDEBAR -->
+    <div class="sidebar">
+      <div class="sidebar-header">
+        <span>MARKET</span>
+        <span id="sidebarCount" style="color:#555;font-size:9px;">-- items</span>
+      </div>
+      <div class="search-box">
+        <input type="text" id="searchBox" placeholder="SEARCH ITEMS..." oninput="filterItems(this.value)" />
+      </div>
+      <div class="filter-bar" id="filterBar">
+        <div class="filter-chip" id="chip-ENCHANTED_BOOK" onclick="toggleFilter('ENCHANTED_BOOK',this)">ENCH BOOKS</div>
+        <div class="filter-chip" id="chip-ENCHANTMENT" onclick="toggleFilter('ENCHANTMENT',this)">ENCHANTS</div>
+        <div class="filter-chip" id="chip-RUNE" onclick="toggleFilter('RUNE',this)">RUNES</div>
+        <div class="filter-chip" id="chip-PET" onclick="toggleFilter('PET',this)">PETS</div>
+        <div class="filter-chip" id="chip-ESSENCE" onclick="toggleFilter('ESSENCE',this)">ESSENCE</div>
+        <div class="filter-chip" id="chip-GEM" onclick="toggleFilter('GEM',this)">GEMS</div>
+      </div>
+      <!-- Watchlist pinned at top -->
+      <div class="watchlist-section">
+        <div class="section-label">★ WATCHLIST <span class="slr" id="wlCount"></span></div>
+        <div id="watchlistItems"><div class="wl-empty">Click ★ on any item to track it</div></div>
+      </div>
+      <div class="section-label">ALL ITEMS</div>
+      <div id="allItemList"></div>
+    </div>
+
+    <!-- CENTER PANEL -->
+    <div class="center-panel">
+      <div class="panel-tabs">
+        <div class="tab active" id="tab-btn-overview" onclick="switchTab('overview',this)">OVERVIEW</div>
+        <div class="tab" id="tab-btn-orderbook" onclick="switchTab('orderbook',this)">ORDER BOOK</div>
+        <div class="tab" id="tab-btn-flips" onclick="switchTab('flips',this)">FLIP FINDER</div>
+      </div>
+
+      <div class="tab-content">
+
+        <!-- OVERVIEW TAB -->
+        <div id="tab-overview">
+          <div class="detail-header">
+            <div>
+              <div class="detail-name" id="detailName">SELECT AN ITEM</div>
+              <div class="detail-id"><span id="detailId">--</span> <span id="npcBadge" class="npc-badge" style="display:none;">NPC SELLABLE</span></div>
+            </div>
+            <div class="price-cluster">
+              <div class="price-block">
+                <div class="price-label">TOP BUY ORDER (bid)</div>
+                <div class="price-val ibuy" id="detailISell">--</div>
+              </div>
+              <div class="price-block">
+                <div class="price-label">TOP SELL ORDER (ask)</div>
+                <div class="price-val isell" id="detailIBuy">--</div>
+              </div>
+              <div class="price-block">
+                <div class="price-label">SPREAD</div>
+                <div class="spread-val" id="detailSpread">--</div>
+              </div>
+            </div>
+          </div>
+
+          <div id="npcBar" style="display:none;padding:6px 16px;background:#0d2a1a;border-bottom:1px solid #1a6a40;font-size:10px;font-family:'Courier New',monospace;color:#4eff91;letter-spacing:1px;">
+            NPC SELL PRICE: <strong id="npcBarPrice">--</strong> /ea &nbsp;|&nbsp; <span style="color:#6eff9f;font-size:9px;">This item can be sold to an NPC</span>
+          </div>
+
+          <div class="stats-grid">
+            <div class="stat-cell"><div class="stat-label">IBUY VOLUME</div><div class="stat-val" id="statIBuyVol">--</div></div>
+            <div class="stat-cell"><div class="stat-label">ISELL VOLUME</div><div class="stat-val" id="statISellVol">--</div></div>
+            <div class="stat-cell"><div class="stat-label">WEEKLY IBUY</div><div class="stat-val" id="statIBuyWeek">--</div></div>
+            <div class="stat-cell"><div class="stat-label">WEEKLY ISELL</div><div class="stat-val" id="statISellWeek">--</div></div>
+            <div class="stat-cell"><div class="stat-label">BUY ORDERS</div><div class="stat-val" id="statBuyOrd">--</div></div>
+            <div class="stat-cell"><div class="stat-label">SELL ORDERS</div><div class="stat-val" id="statSellOrd">--</div></div>
+            <div class="stat-cell"><div class="stat-label">SPREAD (coins)</div><div class="stat-val" id="statSpread">--</div></div>
+            <div class="stat-cell"><div class="stat-label">MARGIN %</div><div class="stat-val" id="statMarginPct">--</div></div>
+            <div class="stat-cell" id="npcCell" style="display:none;"><div class="stat-label">NPC SELL PRICE</div><div class="stat-val" style="color:#4eff91;" id="statNpc">--</div></div>
+          </div>
+
+          <div class="chart-area" style="padding-bottom:4px;">
+            <div class="chart-title" id="chartTitleBid" style="color:#4ea8ff;">BUY ORDER PRICE — COLLECTING DATA</div>
+            <div style="position:relative;height:110px;"><canvas id="sparkChartBid"></canvas></div>
+          </div>
+          <div class="chart-area">
+            <div class="chart-title" id="chartTitleAsk" style="color:#ffa54e;">SELL ORDER PRICE — COLLECTING DATA</div>
+            <div style="position:relative;height:110px;"><canvas id="sparkChartAsk"></canvas></div>
+          </div>
+
+          <div class="order-book">
+            <div class="book-side">
+              <div class="book-header ibuy-h">BUY ORDERS — bids (highest first)</div>
+              <div class="book-cols"><span>PRICE</span><span class="r">AMOUNT</span><span class="r">ORDERS</span></div>
+              <div id="buyOrdersDisplay"></div>
+            </div>
+            <div class="book-side">
+              <div class="book-header isell-h">SELL ORDERS — asks (lowest first)</div>
+              <div class="book-cols"><span>PRICE</span><span class="r">AMOUNT</span><span class="r">ORDERS</span></div>
+              <div id="sellOrdersDisplay"></div>
+            </div>
+          </div>
+        </div>
+
+        <!-- ORDER BOOK TAB -->
+        <div id="tab-orderbook" style="display:none;">
+          <div style="padding:12px 16px;border-bottom:1px solid #1a3a52;display:flex;align-items:center;gap:12px;">
+            <span style="font-size:9px;color:#555;letter-spacing:2px;">VIEWING:</span>
+            <span style="font-size:13px;color:#f5a623;" id="obItemName">--</span>
+          </div>
+          <div style="padding:4px 16px 6px;font-size:9px;color:#3a5a72;border-bottom:1px solid #1a2a38;">
+            BUY ORDERS = bids (people wanting to buy, lower prices) &nbsp;|&nbsp; SELL ORDERS = asks (people wanting to sell, higher prices)
+          </div>
+          <div class="order-book">
+            <div class="book-side">
+              <div class="book-header ibuy-h">BUY ORDERS — bids (highest first)</div>
+              <div class="book-cols"><span>PRICE/UNIT</span><span class="r">AMOUNT</span><span class="r">ORDERS</span></div>
+              <div id="fullBuyOrders"></div>
+            </div>
+            <div class="book-side">
+              <div class="book-header isell-h">SELL ORDERS — asks (lowest first)</div>
+              <div class="book-cols"><span>PRICE/UNIT</span><span class="r">AMOUNT</span><span class="r">ORDERS</span></div>
+              <div id="fullSellOrders"></div>
+            </div>
+          </div>
+        </div>
+
+        <!-- FLIP FINDER TAB -->
+        <div id="tab-flips" style="display:none;">
+          <div style="padding:10px 16px;border-bottom:1px solid #1a3a52;display:flex;gap:8px;align-items:center;flex-wrap:wrap;">
+            <span style="font-size:9px;color:#555;letter-spacing:2px;">SORT:</span>
+            <div class="sort-btns" id="sortBtns">
+              <button class="btn active" onclick="setFlipSort('margin',this)">MARGIN %</button>
+              <button class="btn" onclick="setFlipSort('spread',this)">SPREAD</button>
+              <button class="btn" onclick="setFlipSort('volume',this)">VOLUME</button>
+              <button class="btn" onclick="setFlipSort('instabuy',this)">IBUY PRICE</button>
+            </div>
+          </div>
+          <div style="padding:4px 16px;font-size:9px;color:#555;border-bottom:1px solid #1a3a52;">
+            Strategy: place BUY ORDER at/near insta-sell price → fill → insta-sell for profit. Margin = (ibuy − isell) / isell × 100%
+          </div>
+          <div class="flip-row flip-head">
+            <span>ITEM</span><span class="r">ISELL</span><span class="r">IBUY</span><span class="r">MARGIN</span>
+          </div>
+          <div id="flipList"></div>
+        </div>
+
+      </div>
+    </div>
+
+    <!-- RIGHT PANEL -->
+    <div class="right-panel">
+      <div class="rpanel-section">
+        <div class="rpanel-header" onclick="toggleRPanel('npcFlips')">
+          <span class="rpanel-title">NPC FLIPS</span><span class="rpanel-toggle" id="tog-npcFlips">▾</span>
+        </div>
+        <div class="rpanel-body" id="body-npcFlips"><div id="npcFlips"></div></div>
+      </div>
+      <div class="rpanel-section">
+        <div class="rpanel-header" onclick="toggleRPanel('topMovers')">
+          <span class="rpanel-title">TOP SPREAD (coins)</span><span class="rpanel-toggle" id="tog-topMovers">▾</span>
+        </div>
+        <div class="rpanel-body" id="body-topMovers"><div id="topMovers"></div></div>
+      </div>
+      <div class="rpanel-section">
+        <div class="rpanel-header" onclick="toggleRPanel('topVolume')">
+          <span class="rpanel-title">HIGHEST VOLUME</span><span class="rpanel-toggle" id="tog-topVolume">▾</span>
+        </div>
+        <div class="rpanel-body" id="body-topVolume"><div id="topVolume"></div></div>
+      </div>
+      <div class="rpanel-section">
+        <div class="rpanel-header" onclick="toggleRPanel('bestMargins')">
+          <span class="rpanel-title">BEST MARGINS</span><span class="rpanel-toggle" id="tog-bestMargins">▾</span>
+        </div>
+        <div class="rpanel-body" id="body-bestMargins"><div id="bestMargins"></div></div>
+      </div>
+      <div class="rpanel-section">
+        <div class="rpanel-header" onclick="toggleRPanel('mostOrders')">
+          <span class="rpanel-title">MOST ORDERS</span><span class="rpanel-toggle" id="tog-mostOrders">▾</span>
+        </div>
+        <div class="rpanel-body" id="body-mostOrders"><div id="mostOrders"></div></div>
+      </div>
+    </div>
+
+  </div>
+</div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.js"></script>
+<script>
+// ── State ─────────────────────────────────────────────────────────────────────
+let allProducts = {};
+let npcPrices = {};
+let selectedItem = null;
+let flipSort = 'margin';
+let sparkChartInstance = null;
+let sparkChartInstanceAsk = null;
+const REFRESH_SEC = 5;
+let countdownVal = REFRESH_SEC;
+let watchlist = new Set(JSON.parse(localStorage.getItem('sbterm_wl') || '[]'));
+let disabledFilters = new Set(JSON.parse(localStorage.getItem('sbterm_filters') || '[]'));
+let collapsedPanels = new Set(JSON.parse(localStorage.getItem('sbterm_collapsed') || '[]'));
+// price history: { [itemKey]: [{t: 'HH:MM:SS', bid, ask}, ...] }  (max 120 points = 1hr)
+const priceHistory = {};
+const MAX_HISTORY = 120;
+
+// ── Helpers ───────────────────────────────────────────────────────────────────
+function fmt(n) {
+  if (n === undefined || n === null || isNaN(n)) return '--';
+  if (n >= 1e9) return (n/1e9).toFixed(2)+'B';
+  if (n >= 1e6) return (n/1e6).toFixed(2)+'M';
+  if (n >= 1e3) return (n/1e3).toFixed(1)+'K';
+  return n.toFixed(2);
+}
+function cleanName(id) { return id.replace(/_/g,' ').replace(/\b\w/g,c=>c.toUpperCase()); }
+function escKey(k) { return k.replace(/\\/g,'\\\\').replace(/'/g,"\\'"); }
+function saveWL()        { localStorage.setItem('sbterm_wl',        JSON.stringify([...watchlist])); }
+function saveFilters()   { localStorage.setItem('sbterm_filters',   JSON.stringify([...disabledFilters])); }
+function saveCollapsed() { localStorage.setItem('sbterm_collapsed', JSON.stringify([...collapsedPanels])); }
+
+// ── Price history recording ───────────────────────────────────────────────────
+function recordPrices(products) {
+  const t = new Date().toTimeString().slice(0,8); // HH:MM:SS
+  for (const k of Object.keys(products)) {
+    const qs = products[k].quick_status || {};
+    const bid = topBid(qs, products[k]);
+    const ask = topAsk(qs, products[k]);
+    if (!priceHistory[k]) priceHistory[k] = [];
+    priceHistory[k].push({t, bid, ask});
+    if (priceHistory[k].length > MAX_HISTORY) priceHistory[k].shift();
+  }
+}
+
+// ── Price mapping ─────────────────────────────────────────────────────────────
+// Hypixel API: sell_summary = buy orders (lower prices), buy_summary = sell orders (higher prices)
+function topBid(qs, product)  {
+  if (product && product.sell_summary && product.sell_summary[0]) return product.sell_summary[0].pricePerUnit;
+  return qs.sellPrice || 0;
+}
+function topAsk(qs, product)  {
+  if (product && product.buy_summary  && product.buy_summary[0])  return product.buy_summary[0].pricePerUnit;
+  return qs.buyPrice  || 0;
+}
+
+// ── Item type detection ───────────────────────────────────────────────────────
+const FILTER_RULES = {
+  'ENCHANTED_BOOK': k => k === 'ENCHANTED_BOOK' || k.startsWith('ENCHANTED_BOOK_'),
+  'ENCHANTMENT':    k => k.startsWith('ENCHANT') && !k.startsWith('ENCHANTED_BOOK'),
+  'RUNE':           k => k.includes('_RUNE'),
+  'PET':            k => k.startsWith('PET_'),
+  'ESSENCE':        k => k.startsWith('ESSENCE_'),
+  'GEM':            k => k.endsWith('_GEM') || k.includes('_GEMSTONE'),
+};
+
+function itemPassesFilter(k) {
+  for (const [type, test] of Object.entries(FILTER_RULES)) {
+    if (disabledFilters.has(type) && test(k)) return false;
+  }
+  return true;
+}
+
+function toggleFilter(type, el) {
+  if (disabledFilters.has(type)) {
+    disabledFilters.delete(type);
+    el.classList.remove('off');
+  } else {
+    disabledFilters.add(type);
+    el.classList.add('off');
+  }
+  saveFilters();
+  buildItemList(allProducts, document.getElementById('searchBox').value);
+  buildRightPanel(allProducts);
+  buildFlipList(allProducts);
+}
+
+// ── Right panel collapse ──────────────────────────────────────────────────────
+function toggleRPanel(id) {
+  const body = document.getElementById('body-' + id);
+  const tog  = document.getElementById('tog-' + id);
+  if (collapsedPanels.has(id)) {
+    collapsedPanels.delete(id);
+    body.classList.remove('collapsed');
+    tog.textContent = '▾';
+  } else {
+    collapsedPanels.add(id);
+    body.classList.add('collapsed');
+    tog.textContent = '▸';
+  }
+  saveCollapsed();
+}
+
+function applyCollapsedState() {
+  for (const id of collapsedPanels) {
+    const body = document.getElementById('body-' + id);
+    const tog  = document.getElementById('tog-' + id);
+    if (body) { body.classList.add('collapsed'); tog.textContent = '▸'; }
+  }
+}
+
+function applyFilterChipState() {
+  for (const type of disabledFilters) {
+    const chip = document.getElementById('chip-' + type);
+    if (chip) chip.classList.add('off');
+  }
+}
+async function fetchBazaar() {
+  const res = await fetch('/api/bazaar');
+  if (!res.ok) throw new Error('Server error ' + res.status);
+  const data = await res.json();
+  if (!data.products) throw new Error(data.error || 'No products');
+  return data.products;
+}
+
+// ── Init ──────────────────────────────────────────────────────────────────────
+async function init() {
+  try {
+    applyCollapsedState();
+    applyFilterChipState();
+
+    // Fetch bazaar and NPC prices in parallel
+    const [products, npcResp] = await Promise.all([
+      fetchBazaar(),
+      fetch('/api/npc').then(r=>r.json()).catch(()=>({prices:{}}))
+    ]);
+    npcPrices = npcResp.prices || {};
+    console.log('NPC prices loaded:', Object.keys(npcPrices).length, 'items. Sample:', Object.entries(npcPrices).slice(0,3));
+    allProducts = products;
+    recordPrices(products);
+    const keys = Object.keys(products);
+    document.getElementById('itemCount').textContent = keys.length;
+    document.getElementById('sidebarCount').textContent = keys.length + ' items';
+    document.getElementById('statusPill').textContent = 'LIVE';
+    document.getElementById('statusPill').classList.remove('loading');
+    document.getElementById('updateTime').textContent = new Date().toTimeString().split(' ')[0];
+
+    buildTickerBar(products);
+    buildItemList(products);
+    buildWatchlist();
+    buildRightPanel(products);
+    buildFlipList(products);
+
+    document.getElementById('loadingScreen').style.display = 'none';
+    document.getElementById('mainLayout').style.display = 'grid';
+
+    if (keys[0]) selectItem(keys[0]);
+    startCountdown();
+
+    setInterval(async () => {
+      try {
+        const fresh = await fetchBazaar();
+        allProducts = fresh;
+        recordPrices(fresh);
+        document.getElementById('updateTime').textContent = new Date().toTimeString().split(' ')[0];
+        buildTickerBar(fresh);
+        buildRightPanel(fresh);
+        buildFlipList(fresh);
+        buildWatchlist();
+        buildItemList(fresh, document.getElementById('searchBox').value);
+        if (selectedItem) updateDetail(selectedItem);
+      } catch(e) { console.warn('Refresh failed:', e); }
+      countdownVal = REFRESH_SEC;
+    }, REFRESH_SEC * 1000);
+
+  } catch(err) {
+    document.getElementById('loadingScreen').innerHTML = `
+      <div style="color:#ff6060;font-size:11px;text-align:center;line-height:2;padding:20px;">
+        FAILED TO FETCH DATA<br><br>${err.message}<br><br>
+        <span style="color:#555;">Make sure Flask is running: python app.py</span>
+      </div>`;
+    document.getElementById('statusPill').textContent = 'ERROR';
+    document.getElementById('statusPill').className = 'status-pill error';
+  }
+}
+
+// ── Countdown ─────────────────────────────────────────────────────────────────
+function startCountdown() {
+  countdownVal = REFRESH_SEC;
+  setInterval(() => {
+    countdownVal = Math.max(0, countdownVal - 1);
+    document.getElementById('countdown').textContent = countdownVal;
+  }, 1000);
+}
+
+// ── Ticker ────────────────────────────────────────────────────────────────────
+function buildTickerBar(products) {
+  const keys = Object.keys(products).slice(0, 50);
+  let html = '';
+  for (const k of keys) {
+    const qs = products[k].quick_status || {};
+    const bid = topBid(qs, products[k]), ask = topAsk(qs, products[k]);
+    const m = bid > 0 ? ((ask-bid)/bid*100) : 0;
+    const cls = m >= 0 ? 'up' : 'dn';
+    html += `<span class="ticker-item"><span class="tname">${k.slice(0,14)}</span><span class="tprice">${fmt(bid)}</span><span class="${cls}">${m>=0?'+':''}${m.toFixed(1)}%</span></span>`;
+  }
+  document.getElementById('tickerInner').innerHTML = html + html;
+}
+
+// ── Item list ─────────────────────────────────────────────────────────────────
+function buildItemList(products, filter='') {
+  const keys = Object.keys(products).filter(k => {
+    if (!itemPassesFilter(k)) return false;
+    return !filter || k.toLowerCase().includes(filter.toLowerCase()) ||
+      cleanName(k).toLowerCase().includes(filter.toLowerCase());
+  }).slice(0, 300);
+  let html = '';
+  for (const k of keys) {
+    const qs = products[k].quick_status || {};
+    html += itemRowHtml(k, topBid(qs, products[k]), watchlist.has(k), 'row-');
+  }
+  document.getElementById('allItemList').innerHTML = html;
+  if (selectedItem) {
+    const el = document.getElementById('row-' + selectedItem);
+    if (el) el.classList.add('active');
+  }
+}
+function filterItems(q) { buildItemList(allProducts, q); }
+
+function itemRowHtml(k, price, starred, prefix) {
+  const esc = escKey(k);
+  const starCls = starred ? 'star-btn starred' : 'star-btn';
+  return `<div class="item-row" id="${prefix}${k}" onclick="selectItem('${esc}')">
+    <button class="${starCls}" id="star-${prefix}${k}" onclick="event.stopPropagation();toggleWatch('${esc}')" title="Watchlist">★</button>
+    <span class="item-name">${cleanName(k).slice(0,16)}</span>
+    <span class="item-price-mini">${fmt(price)}</span>
+  </div>`;
+}
+
+// ── Watchlist ─────────────────────────────────────────────────────────────────
+function toggleWatch(key) {
+  if (watchlist.has(key)) watchlist.delete(key); else watchlist.add(key);
+  saveWL();
+  // update star buttons in main list
+  ['row-','wrow-'].forEach(pfx => {
+    const el = document.getElementById('star-' + pfx + key);
+    if (el) el.className = watchlist.has(key) ? 'star-btn starred' : 'star-btn';
+  });
+  buildWatchlist();
+}
+
+function buildWatchlist() {
+  const count = watchlist.size;
+  document.getElementById('wlCount').textContent = count ? `(${count})` : '';
+  if (!count) {
+    document.getElementById('watchlistItems').innerHTML = '<div class="wl-empty">Click ★ on any item to track it</div>';
+    return;
+  }
+  let html = '';
+  for (const k of watchlist) {
+    const p = allProducts[k]; if (!p) continue;
+    const qs = p.quick_status || {};
+    const bid = topBid(qs, p);
+    const esc = escKey(k);
+    html += `<div class="item-row" id="wrow-${k}" onclick="selectItem('${esc}')" style="background:#060a0e;">
+      <button class="star-btn starred" id="star-wrow-${k}" onclick="event.stopPropagation();toggleWatch('${esc}')" title="Remove">★</button>
+      <span class="item-name">${cleanName(k).slice(0,14)}</span>
+      <span class="item-price-mini" style="color:#4ea8ff;font-size:10px;">${fmt(bid)}</span>
+    </div>`;
+  }
+  document.getElementById('watchlistItems').innerHTML = html || '<div class="wl-empty">No data yet</div>';
+}
+
+// ── Select item ───────────────────────────────────────────────────────────────
+function selectItem(key) {
+  selectedItem = key;
+  document.querySelectorAll('.item-row.active').forEach(el => el.classList.remove('active'));
+  ['row-','wrow-'].forEach(pfx => {
+    const el = document.getElementById(pfx + key);
+    if (el) { el.classList.add('active'); if (pfx==='row-') el.scrollIntoView({block:'nearest'}); }
+  });
+  updateDetail(key);
+  document.getElementById('obItemName').textContent = cleanName(key);
+}
+
+// ── Detail ────────────────────────────────────────────────────────────────────
+function updateDetail(key) {
+  try {
+  const p = allProducts[key]; if (!p) { console.warn('No product for key:', key); return; }
+  const qs = p.quick_status || {};
+  const bid = topBid(qs, p);
+  const ask = topAsk(qs, p);
+  const spread = ask - bid;
+  const mPct = bid > 0 ? (spread/bid*100) : 0;
+
+  document.getElementById('detailName').textContent = cleanName(key);
+  document.getElementById('detailId').textContent = key;
+
+  // NPC price — only show if current bid is below NPC sell price (profitable flip)
+  const npc = npcPrices[key];
+  const npcProfitable = npc && bid > 0 && bid < npc;
+  const npcBar      = document.getElementById('npcBar');
+  const npcBarPrice = document.getElementById('npcBarPrice');
+  const npcBadge    = document.getElementById('npcBadge');
+  const npcCell     = document.getElementById('npcCell');
+  const statNpc     = document.getElementById('statNpc');
+  if (npcProfitable) {
+    if (npcBar)      { npcBar.style.display = 'block'; }
+    if (npcBarPrice) { npcBarPrice.textContent = fmt(npc) + ' (profit: +' + fmt(npc - bid) + '/ea)'; }
+    if (npcBadge)    { npcBadge.style.display = 'inline'; }
+    if (npcCell)     { npcCell.style.display = ''; }
+    if (statNpc)     { statNpc.textContent = fmt(npc) + ' /ea'; }
+  } else {
+    if (npcBar)   npcBar.style.display   = 'none';
+    if (npcBadge) npcBadge.style.display = 'none';
+    if (npcCell)  npcCell.style.display  = 'none';
+  }
+
+  document.getElementById('detailISell').textContent = fmt(bid);
+  document.getElementById('detailIBuy').textContent  = fmt(ask);
+
+  const spEl = document.getElementById('detailSpread');
+  spEl.textContent = (spread>=0?'+':'') + fmt(spread) + ' (' + mPct.toFixed(1) + '%)';
+  spEl.style.color = spread >= 0 ? '#4eff91' : '#ff4e4e';
+
+  document.getElementById('statIBuyVol').textContent   = fmt(qs.sellVolume);
+  document.getElementById('statISellVol').textContent  = fmt(qs.buyVolume);
+  document.getElementById('statIBuyWeek').textContent  = fmt(qs.sellMovingWeek);
+  document.getElementById('statISellWeek').textContent = fmt(qs.buyMovingWeek);
+  document.getElementById('statBuyOrd').textContent    = qs.buyOrders  || '--';
+  document.getElementById('statSellOrd').textContent   = qs.sellOrders || '--';
+  document.getElementById('statSpread').textContent    = fmt(spread);
+
+  const mpEl = document.getElementById('statMarginPct');
+  mpEl.textContent = mPct.toFixed(2) + '%';
+  mpEl.className = 'stat-val ' + (mPct >= 0 ? 'up' : 'dn');
+
+  renderSparkChart(key);
+  renderMiniBook(p);
+  renderFullBook(p);
+  } catch(e) { console.error('updateDetail crashed:', e); }
+}
+
+// ── Spark charts ──────────────────────────────────────────────────────────────
+function makeChartOptions(color, npcLine) {
+  const annotations = {};
+  if (npcLine) {
+    annotations.npc = {
+      type: 'line', yMin: npcLine, yMax: npcLine,
+      borderColor: '#4eff91', borderWidth: 1, borderDash: [4,3],
+      label: { content: 'NPC', display: true, color: '#4eff91',
+               font: { family:'Courier New', size:8 }, position: 'end' }
+    };
+  }
+  return {
+    responsive: true,
+    maintainAspectRatio: false,
+    interaction: { mode:'index', intersect:false },
+    plugins: {
+      legend: { display:false },
+      annotation: Object.keys(annotations).length ? { annotations } : undefined,
+      tooltip: {
+        mode:'index', intersect:false,
+        backgroundColor:'#0f1923', borderColor:'#1a3a52', borderWidth:1,
+        titleColor:'#f5a623', bodyColor:'#c8c8c8',
+        titleFont:{family:'Courier New',size:10}, bodyFont:{family:'Courier New',size:10},
+        padding:8,
+        callbacks:{
+          title: items => '⏱ ' + items[0].label,
+          label: item => item.dataset.label + ': ' + fmt(item.raw)
+        }
+      }
+    },
+    scales:{
+      x:{ ticks:{color:'#444',font:{family:'Courier New',size:9},maxTicksLimit:6,maxRotation:0}, grid:{color:'#0f1923'} },
+      y:{ ticks:{color:'#444',font:{family:'Courier New',size:9},callback:v=>fmt(v)}, grid:{color:'#0f1923'} }
+    }
+  };
+}
+
+function drawWaiting(canvas, pts) {
+  const ctx = canvas.getContext('2d');
+  ctx.clearRect(0, 0, canvas.offsetWidth, canvas.offsetHeight);
+  ctx.fillStyle = '#333';
+  ctx.font = '10px Courier New';
+  ctx.textAlign = 'center';
+  ctx.fillText('Collecting data... (' + pts + ' pt' + (pts===1?'':'s') + ')', canvas.offsetWidth/2, canvas.offsetHeight/2 || 50);
+}
+
+function renderSparkChart(key) {
+  const history = priceHistory[key] || [];
+  const npc = npcPrices[key] || null;
+
+  const canvasBid = document.getElementById('sparkChartBid');
+  const canvasAsk = document.getElementById('sparkChartAsk');
+  if (sparkChartInstance)    { sparkChartInstance.destroy();    sparkChartInstance = null; }
+  if (sparkChartInstanceAsk) { sparkChartInstanceAsk.destroy(); sparkChartInstanceAsk = null; }
+
+  const titleBid = document.getElementById('chartTitleBid');
+  const titleAsk = document.getElementById('chartTitleAsk');
+
+  if (history.length < 2) {
+    drawWaiting(canvasBid, history.length);
+    drawWaiting(canvasAsk, history.length);
+    if (titleBid) titleBid.textContent = 'BUY ORDER PRICE — COLLECTING DATA';
+    if (titleAsk) titleAsk.textContent = 'SELL ORDER PRICE — COLLECTING DATA';
+    return;
+  }
+
+  const range = history[0].t + ' → ' + history[history.length-1].t + ' (' + history.length + ' pts)';
+  if (titleBid) titleBid.textContent = 'BUY ORDER PRICE — ' + range;
+  if (titleAsk) titleAsk.textContent = 'SELL ORDER PRICE — ' + range;
+
+  const labels  = history.map(h => h.t);
+  const bidData = history.map(h => h.bid);
+  const askData = history.map(h => h.ask);
+
+  sparkChartInstance = new Chart(canvasBid.getContext('2d'), {
+    type:'line',
+    data:{ labels, datasets:[{label:'Buy Order', data:bidData, borderColor:'#4ea8ff', borderWidth:1.5, pointRadius:0, tension:0.3, fill:false}] },
+    options: makeChartOptions('#4ea8ff', npc)
+  });
+
+  sparkChartInstanceAsk = new Chart(canvasAsk.getContext('2d'), {
+    type:'line',
+    data:{ labels, datasets:[{label:'Sell Order', data:askData, borderColor:'#ffa54e', borderWidth:1.5, pointRadius:0, tension:0.3, fill:false}] },
+    options: makeChartOptions('#ffa54e', null)
+  });
+}
+
+// ── Order books ───────────────────────────────────────────────────────────────
+// buy_summary  = buy orders (bids, lower prices)  → blue
+// sell_summary = sell orders (asks, higher prices) → orange
+// spread = lowest ask − highest bid (always positive in normal market)
+function renderMiniBook(p) {
+  const buys  = (p.sell_summary || []).slice(0,5);
+  const sells = (p.buy_summary  || []).slice(0,5);
+  let bh='',sh='';
+  for(const o of buys)  bh+=`<div class="book-row"><span class="ibuy-p">${fmt(o.pricePerUnit)}</span><span class="amt r">${fmt(o.amount)}</span><span class="amt r">${o.orders}</span></div>`;
+  for(const o of sells) sh+=`<div class="book-row"><span class="isell-p">${fmt(o.pricePerUnit)}</span><span class="amt r">${fmt(o.amount)}</span><span class="amt r">${o.orders}</span></div>`;
+  document.getElementById('buyOrdersDisplay').innerHTML  = bh || noOrders();
+  document.getElementById('sellOrdersDisplay').innerHTML = sh || noOrders();
+}
+function renderFullBook(p) {
+  const buys  = (p.sell_summary || []);
+  const sells = (p.buy_summary  || []);
+  let bh='',sh='';
+  for(const o of buys)  bh+=`<div class="book-row"><span class="ibuy-p">${fmt(o.pricePerUnit)}</span><span class="amt r">${fmt(o.amount)}</span><span class="amt r">${o.orders}</span></div>`;
+  for(const o of sells) sh+=`<div class="book-row"><span class="isell-p">${fmt(o.pricePerUnit)}</span><span class="amt r">${fmt(o.amount)}</span><span class="amt r">${o.orders}</span></div>`;
+  document.getElementById('fullBuyOrders').innerHTML  = bh || noOrders();
+  document.getElementById('fullSellOrders').innerHTML = sh || noOrders();
+}
+function noOrders() { return '<div style="padding:8px 14px;font-size:10px;color:#444;">No orders</div>'; }
+
+// ── Right panel ───────────────────────────────────────────────────────────────
+function buildRightPanel(products) {
+  const items = Object.keys(products).filter(k=>itemPassesFilter(k)).map(k=>{
+    const qs=products[k].quick_status||{};
+    const bid=topBid(qs,products[k]), ask=topAsk(qs,products[k]);
+    const spread=ask-bid;
+    const margin=bid>0?spread/bid*100:-999;
+    const vol=(qs.buyMovingWeek||0)+(qs.sellMovingWeek||0);
+    const npcPrice=npcPrices[k]||0;
+    const npcProfit=npcPrice>0 && bid>0 && bid<npcPrice ? npcPrice-bid : 0;
+    const npcScore=npcProfit>0 ? vol*npcProfit : 0;
+    return {k,qs,bid,ask,spread,margin,vol,npcPrice,npcProfit,npcScore};
+  }).filter(x=>x.bid>0.01);
+
+  const byMarginPct = [...items].sort((a,b)=>b.spread-a.spread).slice(0,10);
+  const byVol       = [...items].sort((a,b)=>b.vol-a.vol).slice(0,10);
+  const byMargin    = [...items].sort((a,b)=>b.margin-a.margin).slice(0,10);
+  const byOrders    = [...items].sort((a,b)=>
+    ((b.qs.buyOrders||0)+(b.qs.sellOrders||0)) - ((a.qs.buyOrders||0)+(a.qs.sellOrders||0))
+  ).slice(0,10);
+  const byNpcFlip   = [...items].filter(x=>x.npcScore>0).sort((a,b)=>b.npcScore-a.npcScore).slice(0,10);
+
+  function rpHtml(arr, valFn, clsFn) {
+    return arr.map(x=>{
+      const esc=escKey(x.k);
+      return `<div class="rpanel-row" onclick="selectItem('${esc}')">
+        <span class="rname">${cleanName(x.k).slice(0,15)}</span>
+        <span class="rval ${clsFn?clsFn(x):''}">${valFn(x)}</span>
+      </div>`;
+    }).join('');
+  }
+
+  document.getElementById('topMovers').innerHTML  = rpHtml(byMarginPct,
+    x=>(x.spread>=0?'+':'')+fmt(x.spread)+' coins',
+    x=>x.spread>=0?'up':'dn');
+  document.getElementById('topVolume').innerHTML  = rpHtml(byVol, x=>fmt(x.vol));
+  document.getElementById('bestMargins').innerHTML = rpHtml(byMargin,
+    x=>(x.margin>=0?'+':'')+x.margin.toFixed(1)+'%',
+    x=>x.margin>=0?'up':'dn');
+  document.getElementById('mostOrders').innerHTML = rpHtml(byOrders,
+    x=>String((x.qs.buyOrders||0)+(x.qs.sellOrders||0)));
+
+  const npcEl = document.getElementById('npcFlips');
+  if (npcEl) {
+    if (byNpcFlip.length === 0) {
+      npcEl.innerHTML = '<div style="padding:6px 0;font-size:10px;color:#333;font-style:italic;">Waiting for NPC prices...</div>';
+    } else {
+      npcEl.innerHTML = rpHtml(byNpcFlip,
+        x=>'+'+fmt(x.npcProfit)+'/ea',
+        ()=>'up');
+    }
+  }
+}
+
+// ── Flip finder ───────────────────────────────────────────────────────────────
+function buildFlipList(products) {
+  let items = Object.keys(products).filter(k=>itemPassesFilter(k)).map(k=>{
+    const qs=products[k].quick_status||{};
+    const bid=topBid(qs,products[k]), ask=topAsk(qs,products[k]);
+    const spread=ask-bid;
+    const margin=bid>0?spread/bid*100:-999;
+    const vol=(qs.buyMovingWeek||0)+(qs.sellMovingWeek||0);
+    return {k,bid,ask,spread,margin,vol};
+  }).filter(x=>x.bid>0.01);
+
+  if(flipSort==='margin')   items.sort((a,b)=>b.margin-a.margin);
+  else if(flipSort==='spread')   items.sort((a,b)=>b.spread-a.spread);
+  else if(flipSort==='volume')   items.sort((a,b)=>b.vol-a.vol);
+  else if(flipSort==='instabuy') items.sort((a,b)=>b.ask-a.ask);
+  items = items.slice(0,150);
+
+  let html='';
+  for(const x of items){
+    const mCls=x.margin>=0?'margin':'margin neg';
+    const esc=escKey(x.k);
+    html+=`<div class="flip-row" onclick="selectItem('${esc}');switchTab('overview',document.getElementById('tab-btn-overview'))">
+      <span class="name-col">${cleanName(x.k).slice(0,22)}</span>
+      <span class="r" style="color:#4ea8ff;">${fmt(x.bid)}</span>
+      <span class="r" style="color:#ffa54e;">${fmt(x.ask)}</span>
+      <span class="r ${mCls}">${x.margin>=0?'+':''}${x.margin.toFixed(1)}%</span>
+    </div>`;
+  }
+  document.getElementById('flipList').innerHTML = html;
+}
+
+function setFlipSort(sort, btn) {
+  flipSort=sort;
+  document.querySelectorAll('#sortBtns .btn').forEach(b=>b.classList.remove('active'));
+  btn.classList.add('active');
+  buildFlipList(allProducts);
+}
+
+// ── Tab switching ─────────────────────────────────────────────────────────────
+function switchTab(name, clickedTab) {
+  ['overview','orderbook','flips'].forEach(t=>{
+    document.getElementById('tab-'+t).style.display = t===name?'block':'none';
+  });
+  document.querySelectorAll('.tab').forEach(t=>t.classList.remove('active'));
+  if(clickedTab) clickedTab.classList.add('active');
+}
+
+init();
+</script>
+</body>
+</html>
